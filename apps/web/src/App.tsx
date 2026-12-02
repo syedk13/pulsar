@@ -5,25 +5,18 @@ import { useSession } from './auth/useSession'
 import { SignIn } from './components/SignIn'
 import { supabase, supabaseConfigError } from './lib/supabase'
 import { CheckinPage } from './pages/CheckinPage'
+import { Band, Footer, LinkButton, NavBar, Notice } from './ui'
 
 export function App() {
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="mx-auto max-w-3xl px-4 py-8">
-        {supabase ? (
-          <AuthedApp client={supabase} />
-        ) : (
-          <Shell>
-            <p role="alert" className="rounded bg-red-50 p-4 text-sm text-red-800">
-              Supabase is not configured. {supabaseConfigError}
-            </p>
-          </Shell>
-        )}
-        <footer className="mt-10 text-xs text-slate-500">
-          Decision-support prototype, not a diagnostic tool. All crew profiles are fictional.
-        </footer>
-      </div>
-    </div>
+  return supabase ? (
+    <AuthedApp client={supabase} />
+  ) : (
+    <Shell>
+      <Band>
+        <h1 className="p-visually-hidden">Pulsar</h1>
+        <Notice tone="alert">Supabase is not configured. {supabaseConfigError}</Notice>
+      </Band>
+    </Shell>
   )
 }
 
@@ -33,7 +26,10 @@ function AuthedApp({ client }: { client: SupabaseClient }) {
   if (session === undefined) {
     return (
       <Shell>
-        <p className="text-sm text-slate-600">Loading…</p>
+        <Band>
+          <h1 className="p-visually-hidden">Pulsar</h1>
+          <p className="p-text p-caption p-muted">Loading…</p>
+        </Band>
       </Shell>
     )
   }
@@ -47,12 +43,10 @@ function AuthedApp({ client }: { client: SupabaseClient }) {
   return (
     <Shell
       right={
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-slate-600">{session.user.email}</span>
-          <button type="button" className="underline" onClick={() => void client.auth.signOut()}>
-            Sign out
-          </button>
-        </div>
+        <>
+          <span className="p-user">{session.user.email}</span>
+          <LinkButton onClick={() => void client.auth.signOut()}>Sign out</LinkButton>
+        </>
       }
     >
       <CheckinPage client={client} user={session.user} />
@@ -60,14 +54,13 @@ function AuthedApp({ client }: { client: SupabaseClient }) {
   )
 }
 
+/** Page shell: NavBar (wordmark + account slot), stacked bands, Footer with the disclaimer. */
 function Shell({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <>
-      <header className="mb-8 flex items-center justify-between">
-        <h1 className="text-xl font-semibold tracking-tight">Pulsar</h1>
-        {right}
-      </header>
-      <main>{children}</main>
-    </>
+    <div className="p-app">
+      <NavBar right={right} />
+      <main className="p-main">{children}</main>
+      <Footer />
+    </div>
   )
 }

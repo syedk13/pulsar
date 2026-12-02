@@ -1,6 +1,6 @@
 # Pulsar design system
 
-> Status: reference only. The web app still uses the M0–M3 slate Tailwind scaffold; nothing here is applied yet.
+> Status: applied to the M3 screens. Tokens, base styles and the focus rule live in `apps/web/src/index.css`; the primitives live in `apps/web/src/ui/`. ReviewLabel and Readout exist but are unused until M5.
 > Source: the exported **Pulsar Design System** archive (namespace `PulsarDesignSystem_a7effa`, last synced with this repo 2026-11-25). It is kept outside the repo; this file summarises it so implementation can proceed without the archive. Where the archive contradicts itself or leaves a value out, this file records the resolution to use, and **this file wins over the archive**.
 > Decisions recorded 2026-12-02: wordmark font and size, inline icons, saved-row highlight, missing tokens, keyboard focus (see [section 7](#7-decisions-and-remaining-gaps)).
 

@@ -47,6 +47,7 @@ Ordered. Milestone in brackets. Take from the top unless you are told otherwise.
 
 ## Done
 
+- [UI] Pulsar design system applied to the M3 screens: tokens, base styles and `:focus-visible` ring in [apps/web/src/index.css](../apps/web/src/index.css), 15 primitives in [apps/web/src/ui/](../apps/web/src/ui/) (inline SVG icons, no CDN), sign-in / check-in / history restyled with behaviour and copy unchanged. Spec: [design-system.md](design-system.md). `npm run build:web` passes; checked at 1280 / 375 / 320px and keyboard focus; verified live against Supabase (sign-in, check-in save, one-per-day cap). Branch `ui/design-system-implementation`.
 - [M4] Personal baselines + `POST /analyze` (`baseline-iforest-0.1.0`) in [apps/api/app/ml/](../apps/api/app/ml/): last-14 median, MAD spread, trend, pooled Isolation Forest, plain-language explanation, `insufficient_data` path, results saved one row per check-in to `anomaly_results`. 56 pytest checks incl. scenario acceptance; verified live against Supabase with a demo account's token (401 without a token, 404 for another profile, latest check-in scored and saved). Branch `ml/analyze-baseline`.
 - [M3] Check-in flow verified live against Supabase: sign-in, linked profile, validation, one-per-day cap, reload keeps form check-ins.
 - [M1] Supabase project created, `.env` filled, both migrations applied. Demo access decided: **sign-in** (existing owner-only RLS stays; no `anon` policies).
@@ -78,6 +79,7 @@ Ordered. Milestone in brackets. Take from the top unless you are told otherwise.
 
 Newest first. Format: `YYYY-MM-DD: what changed (area)`.
 
+- 2026-12-02: Design system: consolidated spec in `docs/design-system.md`; tokens, focus ring and `ui/` primitives added; M3 screens restyled black-and-white with no behaviour change (web, docs).
 - 2026-11-24: M4 done after live test of `POST /analyze` against Supabase (ml, api).
 - 2026-11-24: M4 API: personal baselines, Isolation Forest score, explanations and `insufficient_data` in `app/ml/`; `POST /analyze` with Supabase-token auth saves to `anomaly_results`; `/health` test; environment status labels moved to M5 (ml, api, docs).
 - 2026-11-23: M3 done; check-ins capped at one per profile per UTC day (web, db).
