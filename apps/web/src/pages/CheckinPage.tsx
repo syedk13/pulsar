@@ -1,4 +1,4 @@
-import type { SupabaseClient, User } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState } from 'react'
 
 import { CheckinForm } from '../components/CheckinForm'
@@ -6,66 +6,15 @@ import { CheckinHistory } from '../components/CheckinHistory'
 import { MOOD_LABELS } from '../checkin/validation'
 import { listCheckins } from '../data/checkins'
 import { ALREADY_CHECKED_IN_TODAY } from '../data/errors'
-import { getOwnProfile } from '../data/profile'
 import { formatUtc, utcDate } from '../lib/format'
 import type { CrewProfile, HealthCheckin } from '../lib/types'
-import { Band, LinkButton, Notice, ProvenanceBadge, Value } from '../ui'
-
-type ProfileState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'unlinked' }
-  | { status: 'ready'; profile: CrewProfile }
+import { Band, Notice, ProvenanceBadge, Value } from '../ui'
 
 const HISTORY_LIMIT = 10
 
-export function CheckinPage({ client, user }: { client: SupabaseClient; user: User }) {
-  const [profileState, setProfileState] = useState<ProfileState>({ status: 'loading' })
-  const [profileAttempt, setProfileAttempt] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    setProfileState({ status: 'loading' })
-    getOwnProfile(client, user.id)
-      .then((profile) => {
-        if (active) setProfileState(profile ? { status: 'ready', profile } : { status: 'unlinked' })
-      })
-      .catch((err: Error) => active && setProfileState({ status: 'error', message: err.message }))
-    return () => {
-      active = false
-    }
-  }, [client, user.id, profileAttempt])
-
-  if (profileState.status === 'loading') {
-    return (
-      <Band title="Daily check-in" headingLevel={1}>
-        <p className="p-text p-caption p-muted">Loading your crew profile…</p>
-      </Band>
-    )
-  }
-  if (profileState.status === 'error') {
-    return (
-      <Band title="Daily check-in" headingLevel={1}>
-        <Notice
-          tone="alert"
-          action={<LinkButton onClick={() => setProfileAttempt((n) => n + 1)}>Retry</LinkButton>}
-        >
-          Could not load your crew profile: {profileState.message}
-        </Notice>
-      </Band>
-    )
-  }
-  if (profileState.status === 'unlinked') {
-    return (
-      <Band title="Daily check-in" headingLevel={1}>
-        <Notice title="This account isn't linked to a crew profile yet.">
-          Ask the project owner to set <code>crew_profiles.user_id</code> for your account. Your account id
-          is <code className="select-all">{user.id}</code>.
-        </Notice>
-      </Band>
-    )
-  }
-  return <LinkedCheckin client={client} profile={profileState.profile} />
+/** Daily check-in for the signed-in user's crew profile. */
+export function CheckinPage({ client, profile }: { client: SupabaseClient; profile: CrewProfile }) {
+  return <LinkedCheckin client={client} profile={profile} />
 }
 
 function LinkedCheckin({ client, profile }: { client: SupabaseClient; profile: CrewProfile }) {

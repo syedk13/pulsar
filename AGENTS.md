@@ -26,10 +26,13 @@ These apply to every change: code, copy, docs, demo script.
 
 | Path | What | State |
 |---|---|---|
-| `apps/web/` | React 19 + TypeScript + Vite 8, Tailwind 4, Recharts | Sign-in + Daily Check-in (M3); no router yet |
+| `apps/web/` | React 19 + TypeScript + Vite 8, Tailwind 4, Recharts | Sign-in, Overview, Check-in, Health trends + Flag Details, Mission context (M5); hash tabs in `lib/route.ts` |
 | `apps/web/src/lib/supabase.ts` | Browser Supabase client (publishable key); `null` + `supabaseConfigError` when env is missing | Done |
 | `apps/web/src/data/` | Supabase reads/writes (`getOwnProfile`, `listCheckins`, `createCheckin`); components never query Supabase directly | Done |
 | `apps/web/src/checkin/validation.ts` | Form validation + `buildFormCheckin` (always `source: 'self_report'`, `is_simulated: false`) | Done |
+| `apps/web/src/pages/` | `OverviewPage`, `CheckinPage`, `TrendsPage` (charts + Flag Details in `components/trends/`), `MissionContextPage` (`components/context/`) | M5 |
+| `apps/web/src/api/` | One function per FastAPI endpoint (`getTrends`, `getMissionContext`); Supabase token as Bearer | M5 |
+| `apps/api/app/trends.py`, `app/context.py` | Read-only M5 assembly: whole-history review (same model as `/analyze`), hourly environment series + official-limit labels | M5 |
 | `apps/web/src/pages/CheckinPage.tsx` | Resolves the signed-in user's crew profile (loading / unlinked / error states), form + recent history | Done |
 | `apps/web/src/ui/` + `index.css` | Pulsar design-system primitives (Band, Button, TextInput, MoodSelect, CheckinTable, Notice, NavBar, Footer, …) and tokens; spec in [docs/design-system.md](docs/design-system.md) | Done (M3 screens restyled) |
 | `apps/api/app/main.py` | FastAPI app: `GET /health`, `POST /analyze` (auth, ownership, 401/404/503) | Done |
@@ -49,8 +52,6 @@ Proposed homes for new code (create when the task starts, then update this table
 | Path | For |
 |---|---|
 | `apps/api/app/providers/` | NASA source adapters (PIMS, RadLab, ...), one module each |
-| `apps/web/src/api/` | One function per FastAPI endpoint; components never call `fetch` directly |
-| `apps/web/src/pages/` | Mission Overview, Health Trends (+ Flag Details panel) |
 
 ## Work areas
 
@@ -120,6 +121,8 @@ Types live in `apps/api/app/schemas.py`; prose in `docs/api-contract.md`. Change
 | Endpoint | State | Shape |
 |---|---|---|
 | `GET /health` | Implemented | `{status: "ok", service, demo_mode}` |
+| `GET /profiles/{id}/trends` | Implemented (M5) | Every check-in with its review, baseline band and window; read-only |
+| `GET /mission-context` | Implemented (M5) | Hourly environment series, reference lines, labels, events, freshness |
 | `POST /analyze` | Implemented | Request `{profile_id, checkin_id?}`. Response `{checkin_id, score \| null, label, explanation, contributing_changes: [{feature, observed, baseline, unit, basis}], model_version}` |
 
 Auth: `Authorization: Bearer <Supabase access token>`; the API verifies it with Supabase Auth and checks the caller owns `profile_id` (401 / 404, no `DEMO_MODE` bypass). Model, label rule and stored result: `docs/api-contract.md`.

@@ -1,6 +1,6 @@
 # API contract
 
-> Status: `GET /health` and `POST /analyze` are implemented. Types live in `apps/api/app/schemas.py`.
+> Status: `GET /health`, `POST /analyze`, `GET /profiles/{profile_id}/trends` and `GET /mission-context` are implemented. Types live in `apps/api/app/schemas.py`.
 
 Base URL: `VITE_API_BASE_URL` (local: `http://localhost:8000`). Interactive docs: `/docs`.
 
@@ -108,3 +108,28 @@ Every result is saved, including `insufficient_data`. Columns:
 | CREW-D `S3_new_profile` | `insufficient_data` | All 5 check-ins `insufficient_data` |
 
 Sensitivity varies with the random seed. With seed 7, CREW-B is flagged only on day 55 and CREW-C only on day 48. Treat these results as one illustration, not a validation.
+
+## GET /profiles/{profile_id}/trends
+
+Read-only history for the Health Trends screen and Flag Details (M5). Runs the same model as `POST /analyze` (`app/trends.py` → `app.ml.analyze_checkin`) over **every** check-in of the profile, each against the check-ins before it, so the charts and `/analyze` always agree. **Stores nothing**: `POST /analyze` stays the only writer of `anomaly_results`.
+
+- Auth and ownership as `POST /analyze`: no or invalid token → 401; unknown or someone else's profile → 404 `{"detail": "Profile not found."}`; Supabase unavailable → 503.
+- Response:
+  - `model_version`, `usual_band` (how the band is built), `mission` (`label`, `start` 2026-09-01T00:00Z, `days` 60, `is_simulated`).
+  - `checkins`, oldest first: `id`, `recorded_at`, the three values (null = missing, never 0), `source`, `is_simulated`, and `review`:
+    - `label`, `score`, `explanation`, `contributing_changes`, `flag_path`
+    - `window`: the earlier check-ins used as the baseline (`id`, `recorded_at`), at most 14
+    - `indicators` per field: `status` (`used` / `not_recorded` / `short_history`), `values_in_window`, `observed`, `baseline` (median), `spread`, `usual_low` / `usual_high`, `unit`
+- **"Your usual" band** = `baseline ± 2 × spread`, the same 2 spreads the label rule uses for "differs from your usual". Only set when the indicator was compared (`status: used`).
+- Cost: one model call per check-in (about 60 per profile), in memory.
+
+## GET /mission-context
+
+Environment context for the Mission Context panel (M5). Not personal data, not personal dose, and never an input to or explanation of a crew review. Any signed-in user (no token → 401; Supabase unavailable → 503).
+
+- `series` (fixed order): `dose_equivalent_rate` (module radiation), `ppco2` (cabin CO2), `acceleration_quasi_steady` (microgravity), `proton_flux_ge10mev` (solar protons). Each has `title`, `unit`, `note` (e.g. "instrument reading, not personal dose"), `source`, `instrument`, `location_context`, `is_simulated`, `latest_at`, `latest_value`, `is_stale`, `stale_reason`, `reference_lines`, and hourly `points` (`t`, `mean`, `max`) on one shared timeline. Hours with no readings stay `null` (the S7 feed gap is a gap, not a value).
+- **Freshness:** a series is stale when its latest reading is flagged `is_stale`, or is older than `stale_after_minutes` (30) at request time. With the real clock, the simulated mission (ended 2026-10-30) shows as stale.
+- **Reference lines:** ppCO2 3 mmHg (1-hour limit, NASA-STD-3001 V2 6004) and 2.5 mmHg (7-day guideline, OCHMO-TB-004); proton flux S1 to S5 (NOAA S-scale). None for radiation (V2 6164 publishes no value) or acceleration.
+- **`labels`** (computed by the API from the 5-minute readings with `app/limits.py`, per `synthetic-data.md` section 8): `ppco2_above_1h_limit` (rolling 1-hour mean > 3 mmHg), `ppco2_above_7d_guidance` (rolling 7-day mean ≥ 2.5 mmHg), `solar_storm_S1`..`S5` (flux ≥ 10 pfu; runs less than 1 hour apart are one storm, labelled at its peak level). Each has `start`, `end`, `peak`, `unit`, `rule`, `source`, `is_simulated`, `active` (applies at the latest reading). Seed 2026 gives one `ppco2_above_1h_limit` (2026-09-12) and one `solar_storm_S2` (2026-09-27 to 09-28), matching `mission_events`.
+- `events`: the `mission_events` rows (`event_type`, `level`, times, `source`, `is_simulated`, `link`).
+- The server pages through `environment_readings` (1,000 rows per request, in parallel) and caches the result for 5 minutes per process.
