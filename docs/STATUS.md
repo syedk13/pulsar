@@ -7,7 +7,7 @@ Living handoff doc for people and agents. Rules (also in [AGENTS.md](../AGENTS.m
 - If you get stuck, move it to **Blocked** and say what you need.
 - Keep entries to one or two lines. Link files instead of describing them.
 
-**Snapshot**: Supabase project live with all four migrations applied and synthetic data loaded, and the web app has sign-in plus the Daily Check-in screen, and `POST /analyze` compares check-ins with personal baselines, but no trend screens, NASA integrations or deployment yet.
+**Snapshot**: Supabase project live with all four migrations applied and synthetic data loaded. The web app has sign-in, Daily Check-in, Mission Overview, Health trends with Flag Details, and a separate Mission context panel (M5), backed by `POST /analyze` and read-only trends and mission-context endpoints. No NASA integrations or deployment yet.
 **Demo deadline**: _set this_
 
 ## Milestones
@@ -19,7 +19,7 @@ Living handoff doc for people and agents. Rules (also in [AGENTS.md](../AGENTS.m
 | M2 | Synthetic data | Deterministic generator for profiles, check-ins and mission readings, all labeled simulated, loadable into Supabase | Done |
 | M3 | Check-in flow | Web form saves a check-in for a fictional profile and shows it back | Done |
 | M4 | Baselines + `/analyze` | Per-profile baseline, anomaly score, explanation, `insufficient_data` path, result saved to `anomaly_results` | Done |
-| M5 | Core screens | Mission Overview, Health Trends with baseline band, separate mission-context panel with environment status labels, Flag Details | Not started |
+| M5 | Core screens | Mission Overview, Health Trends with baseline band, separate mission-context panel with environment status labels, Flag Details | Done |
 | M6 | Demo ready | Scripted walkthrough runs end to end on synthetic data with no external keys | Not started |
 | M7 | Optional live hooks | NOAA SWPC proton flux (S-level) and DONKI events behind `app/providers/`, saved samples for offline, provenance shown | Optional |
 | M8 | Deploy | Web on Vercel, API on Render, CORS set | Not started |
@@ -40,13 +40,12 @@ Living handoff doc for people and agents. Rules (also in [AGENTS.md](../AGENTS.m
 
 Ordered. Milestone in brackets. Take from the top unless you are told otherwise.
 
-1. [M5] Web: Mission Overview, Health Trends (Recharts), mission-context panel, Flag Details panel.
-2. [M5] Environment status labels (`ppco2_above_1h_limit`, `ppco2_above_7d_guidance`, `solar_storm_S1`..`S5`) per `synthetic-data.md` section 8. Kept separate from `/analyze`, shown on the mission-context panel.
-3. [M6] Demo script + walkthrough check.
-4. [M7] Save DONKI SEP and NOAA proton samples (commands in `data-sources.md`), then `providers/noaa_swpc.py` and `providers/donki.py`; add `NASA_API_KEY` to `.env.example`.
+1. [M6] Demo script + walkthrough check.
+2. [M7] Save DONKI SEP and NOAA proton samples (commands in `data-sources.md`), then `providers/noaa_swpc.py` and `providers/donki.py`; add `NASA_API_KEY` to `.env.example`.
 
 ## Done
 
+- [M5] Core screens verified live against Supabase: Mission Overview (UTC clock, mission day, today's check-in, latest values with provenance, latest review, environment summary), Health trends with "your usual" band, gaps for missing days and Flag Details, separate Mission context panel (4 aligned charts, NASA-STD-3001 / NOAA reference lines and labels, events, freshness). Read-only `GET /profiles/{id}/trends` and `GET /mission-context` in [app/trends.py](../apps/api/app/trends.py) and [app/context.py](../apps/api/app/context.py); 66 pytest checks. Branch `ui/m5-core-screens`.
 - [UI] Pulsar design system applied to the M3 screens: tokens, base styles and `:focus-visible` ring in [apps/web/src/index.css](../apps/web/src/index.css), 15 primitives in [apps/web/src/ui/](../apps/web/src/ui/) (inline SVG icons, no CDN), sign-in / check-in / history restyled with behaviour and copy unchanged. Spec: [design-system.md](design-system.md). `npm run build:web` passes; checked at 1280 / 375 / 320px and keyboard focus; verified live against Supabase (sign-in, check-in save, one-per-day cap). Branch `ui/design-system-implementation`.
 - [M4] Personal baselines + `POST /analyze` (`baseline-iforest-0.1.0`) in [apps/api/app/ml/](../apps/api/app/ml/): last-14 median, MAD spread, trend, pooled Isolation Forest, plain-language explanation, `insufficient_data` path, results saved one row per check-in to `anomaly_results`. 56 pytest checks incl. scenario acceptance; verified live against Supabase with a demo account's token (401 without a token, 404 for another profile, latest check-in scored and saved). Branch `ml/analyze-baseline`.
 - [M3] Check-in flow verified live against Supabase: sign-in, linked profile, validation, one-per-day cap, reload keeps form check-ins.
@@ -79,6 +78,7 @@ Ordered. Milestone in brackets. Take from the top unless you are told otherwise.
 
 Newest first. Format: `YYYY-MM-DD: what changed (area)`.
 
+- 2026-12-02: M5 done after live test: Overview, Health trends + Flag Details, Mission context; read-only `/profiles/{id}/trends` and `/mission-context` endpoints; environment labels computed by the API (web, api, docs).
 - 2026-12-02: Design system: consolidated spec in `docs/design-system.md`; tokens, focus ring and `ui/` primitives added; M3 screens restyled black-and-white with no behaviour change (web, docs).
 - 2026-11-24: M4 done after live test of `POST /analyze` against Supabase (ml, api).
 - 2026-11-24: M4 API: personal baselines, Isolation Forest score, explanations and `insufficient_data` in `app/ml/`; `POST /analyze` with Supabase-token auth saves to `anomaly_results`; `/health` test; environment status labels moved to M5 (ml, api, docs).

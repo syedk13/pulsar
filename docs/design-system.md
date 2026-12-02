@@ -1,6 +1,6 @@
 # Pulsar design system
 
-> Status: applied to the M3 screens. Tokens, base styles and the focus rule live in `apps/web/src/index.css`; the primitives live in `apps/web/src/ui/`. ReviewLabel and Readout exist but are unused until M5.
+> Status: applied to the M3 screens. Tokens, base styles and the focus rule live in `apps/web/src/index.css`; the primitives live in `apps/web/src/ui/`. M5 screens (Overview, Health trends, Mission context) use them too, plus the chart tokens below.
 > Source: the exported **Pulsar Design System** archive (namespace `PulsarDesignSystem_a7effa`, last synced with this repo 2026-11-25). It is kept outside the repo; this file summarises it so implementation can proceed without the archive. Where the archive contradicts itself or leaves a value out, this file records the resolution to use, and **this file wins over the archive**.
 > Decisions recorded 2026-12-02: wordmark font and size, inline icons, saved-row highlight, missing tokens, keyboard focus (see [section 7](#7-decisions-and-remaining-gaps)).
 
@@ -180,6 +180,12 @@ Other fixed component dimensions (button icon gap 10px, nav item gap 28px, wordm
 - Level 1 is photographic only: a full-bleed photograph, **graded** (darkened at the image or with a CSS `filter`) so type lands cleanly. Never a scrim or gradient layer.
 - Separation is always a hairline, a 2px `border-strong` rule (the just-saved row), or a `#0A0A0A` band. If a card is unavoidable: `#0A0A0A` fill, 1px `#3A3A3F` hairline, 4px radius, no shadow.
 - State opacity is allowed and is not a "transparency effect": `--opacity-disabled: 0.4` **(repo)** for disabled controls and fieldsets, `--opacity-inactive: 0.72` **(repo)** for non-active nav items. Never used for overlays.
+
+### Charts (repo, M5)
+- Recharts, drawn in black and white only: line `--text-primary`, grid `--border-default`, axis text `--text-tertiary`, "your usual" band and event periods `--chart-band` (#1C1C21, decorative fill, no transparency).
+- Points: self-reported = filled dot; simulated = hollow dot; worth reviewing = ring around the dot; selected = square. Missing days are gaps (`connectNulls={false}`), never 0.
+- Reference lines: solid for the primary limit, dashed for guidance and higher levels; labelled with value and source.
+- Chart pages are lazy-loaded so sign-in and check-in do not download the chart library.
 
 ### Motion
 `--duration-fast: 150ms`, `--duration-base: 250ms`, `--ease-standard: cubic-bezier(0.2, 0, 0, 1)`. Colour and background transitions only (button hover uses `background` and `color` over `duration-fast`); no bounce, parallax or press-shrink. Honour `prefers-reduced-motion: reduce` by removing the transitions.
@@ -372,7 +378,7 @@ These restate `AGENTS.md` ground rules in the system's terms; AGENTS.md wins if 
 
 ### Scope guardrails for the first styling / primitives pass
 - **In scope:** tokens + reset + focus rule in `index.css`; restyle the existing M3 screens (sign-in, check-in form, history, notices, header, footer) with the primitives above. Behaviour, copy and data flow stay as they are.
-- **Out of scope until M5:** Mission Overview, Health Trends and charts, the Flag Details panel, the analysis / ReviewLabel screen, and the **mission-context panel with environment status labels** (`ppco2_above_1h_limit`, `ppco2_above_7d_guidance`, `solar_storm_S1` to `solar_storm_S5`). Those labels are shown only on the mission-context panel, never on a crew health flag (AGENTS.md rule 6, `synthetic-data.md` §8). The archive's `AnalysisScreen` and `NotBuiltScreen` are not built.
+- **Out of scope until M5 (now built on `ui/m5-core-screens`):** Mission Overview, Health Trends and charts, the Flag Details panel, the analysis / ReviewLabel screen, and the **mission-context panel with environment status labels** (`ppco2_above_1h_limit`, `ppco2_above_7d_guidance`, `solar_storm_S1` to `solar_storm_S5`). Those labels are shown only on the mission-context panel, never on a crew health flag (AGENTS.md rule 6, `synthetic-data.md` §8). The archive's `AnalysisScreen` and `NotBuiltScreen` are not built.
 - No full-bleed photography in the first pass: bands default to solid black, NavBar is not `overlay`. The archive's one photo (NASA ISS047e001114, public domain) is not copied into the repo; adding imagery is a separate decision.
 - Do not copy the archive's files, `components/bundle.js` or the UI kit (`ui_kits/web`, which also fakes sign-in with localStorage) into the repo.
 
