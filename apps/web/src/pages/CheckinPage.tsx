@@ -2,13 +2,14 @@ import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState } from 'react'
 
 import { CheckinForm } from '../components/CheckinForm'
-import { CheckinHistory, ProvenanceBadge, Value } from '../components/CheckinHistory'
+import { CheckinHistory } from '../components/CheckinHistory'
 import { MOOD_LABELS } from '../checkin/validation'
 import { listCheckins } from '../data/checkins'
 import { ALREADY_CHECKED_IN_TODAY } from '../data/errors'
 import { getOwnProfile } from '../data/profile'
 import { formatUtc, utcDate } from '../lib/format'
 import type { CrewProfile, HealthCheckin } from '../lib/types'
+import { Band, LinkButton, Notice, ProvenanceBadge, Value } from '../ui'
 
 type ProfileState =
   | { status: 'loading' }
@@ -36,27 +37,32 @@ export function CheckinPage({ client, user }: { client: SupabaseClient; user: Us
   }, [client, user.id, profileAttempt])
 
   if (profileState.status === 'loading') {
-    return <p className="text-sm text-slate-600">Loading your crew profile…</p>
+    return (
+      <Band title="Daily check-in" headingLevel={1}>
+        <p className="p-text p-caption p-muted">Loading your crew profile…</p>
+      </Band>
+    )
   }
   if (profileState.status === 'error') {
     return (
-      <p role="alert" className="text-sm text-red-700">
-        Could not load your crew profile: {profileState.message}{' '}
-        <button type="button" className="underline" onClick={() => setProfileAttempt((n) => n + 1)}>
-          Retry
-        </button>
-      </p>
+      <Band title="Daily check-in" headingLevel={1}>
+        <Notice
+          tone="alert"
+          action={<LinkButton onClick={() => setProfileAttempt((n) => n + 1)}>Retry</LinkButton>}
+        >
+          Could not load your crew profile: {profileState.message}
+        </Notice>
+      </Band>
     )
   }
   if (profileState.status === 'unlinked') {
     return (
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-        <p className="font-medium">This account isn't linked to a crew profile yet.</p>
-        <p className="mt-1">
-          Ask the project owner to set <code>crew_profiles.user_id</code> for your account. Your
-          account id is <code className="select-all">{user.id}</code>.
-        </p>
-      </div>
+      <Band title="Daily check-in" headingLevel={1}>
+        <Notice title="This account isn't linked to a crew profile yet.">
+          Ask the project owner to set <code>crew_profiles.user_id</code> for your account. Your account id
+          is <code className="select-all">{user.id}</code>.
+        </Notice>
+      </Band>
     )
   }
   return <LinkedCheckin client={client} profile={profileState.profile} />
@@ -107,28 +113,25 @@ function LinkedCheckin({ client, profile }: { client: SupabaseClient; profile: C
   const alreadyToday = !!todays || duplicateDay === today
   const formDisabled = alreadyToday || !loadedOnce
 
+  const eyebrow = [profile.display_name, profile.profile_code, profile.mission_label].filter(Boolean).join(' · ')
+
   return (
-    <div className="space-y-8">
-      <section className="rounded-lg border border-slate-200 bg-white p-6">
-        <h2 className="text-lg font-semibold">Daily check-in</h2>
-        <p className="mb-5 text-sm text-slate-600">
-          {profile.display_name} · {profile.profile_code}
-          {profile.mission_label ? ` · ${profile.mission_label}` : ''}
-        </p>
+    <>
+      <Band eyebrow={eyebrow} title="Daily check-in" headingLevel={1}>
         {lastSaved && (
-          <p role="status" className="mb-5 rounded bg-emerald-50 p-3 text-sm text-emerald-900">
-            Check-in saved at {formatUtc(lastSaved.recorded_at)} as self-reported.
-          </p>
+          <Notice tone="success">
+            Check-in saved at <span className="p-num">{formatUtc(lastSaved.recorded_at)}</span> as self-reported.
+          </Notice>
         )}
         {alreadyToday && (
-          <div role="status" className="mb-5 rounded bg-slate-100 p-3 text-sm text-slate-800">
-            <p className="font-medium">{ALREADY_CHECKED_IN_TODAY}</p>
+          <Notice>
+            <p className="p-text p-strong">{ALREADY_CHECKED_IN_TODAY}</p>
             {todays ? (
               <TodaySummary row={todays} />
             ) : (
-              <p className="mt-1 text-slate-600">{loading ? 'Loading it…' : 'It will appear in the history below.'}</p>
+              <p className="p-text">{loading ? 'Loading it…' : 'It will appear in the history below.'}</p>
             )}
-          </div>
+          </Notice>
         )}
         <CheckinForm
           client={client}
@@ -137,10 +140,9 @@ function LinkedCheckin({ client, profile }: { client: SupabaseClient; profile: C
           onSaved={onSaved}
           onAlreadyCheckedIn={onAlreadyCheckedIn}
         />
-      </section>
+      </Band>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-6">
-        <h2 className="mb-4 text-lg font-semibold">Recent check-ins</h2>
+      <Band title="Recent check-ins" size="md" tone="soft">
         <CheckinHistory
           rows={rows}
           loading={loading}
@@ -148,41 +150,48 @@ function LinkedCheckin({ client, profile }: { client: SupabaseClient; profile: C
           highlightId={lastSaved?.id ?? null}
           onRetry={() => void reload()}
         />
-      </section>
-    </div>
+      </Band>
+    </>
   )
 }
 
 function TodaySummary({ row }: { row: HealthCheckin }) {
   return (
-    <dl className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+    <dl className="p-summary p-num">
       <div>
-        <dt className="inline text-slate-500">Recorded </dt>
-        <dd className="inline">{formatUtc(row.recorded_at)}</dd>
+        <dt className="p-micro-cap">Recorded</dt>
+        <dd>{formatUtc(row.recorded_at)}</dd>
       </div>
       <div>
-        <dt className="inline text-slate-500">Sleep </dt>
-        <dd className="inline">
+        <dt className="p-micro-cap">Sleep</dt>
+        <dd>
           <Value value={row.sleep_duration_hours} unit="h" />
         </dd>
       </div>
       <div>
-        <dt className="inline text-slate-500">Resting HR </dt>
-        <dd className="inline">
+        <dt className="p-micro-cap">Resting HR</dt>
+        <dd>
           <Value value={row.resting_heart_rate} unit="bpm" />
         </dd>
       </div>
       <div>
-        <dt className="inline text-slate-500">Mood </dt>
-        <dd className="inline">
+        <dt className="p-micro-cap">Mood</dt>
+        <dd>
           {row.mood_rating === null ? (
-            <Value value={null} unit="" />
+            <Value value={null} />
           ) : (
-            `${row.mood_rating} ${MOOD_LABELS[row.mood_rating]}`
+            <>
+              {row.mood_rating} <span className="p-muted">{MOOD_LABELS[row.mood_rating]}</span>
+            </>
           )}
         </dd>
       </div>
-      <ProvenanceBadge row={row} />
+      <div>
+        <dt className="p-visually-hidden">Source</dt>
+        <dd>
+          <ProvenanceBadge source={row.source} isSimulated={row.is_simulated} />
+        </dd>
+      </div>
     </dl>
   )
 }

@@ -31,6 +31,7 @@ These apply to every change: code, copy, docs, demo script.
 | `apps/web/src/data/` | Supabase reads/writes (`getOwnProfile`, `listCheckins`, `createCheckin`); components never query Supabase directly | Done |
 | `apps/web/src/checkin/validation.ts` | Form validation + `buildFormCheckin` (always `source: 'self_report'`, `is_simulated: false`) | Done |
 | `apps/web/src/pages/CheckinPage.tsx` | Resolves the signed-in user's crew profile (loading / unlinked / error states), form + recent history | Done |
+| `apps/web/src/ui/` + `index.css` | Pulsar design-system primitives (Band, Button, TextInput, MoodSelect, CheckinTable, Notice, NavBar, Footer, …) and tokens; spec in [docs/design-system.md](docs/design-system.md) | Done (M3 screens restyled) |
 | `apps/api/app/main.py` | FastAPI app: `GET /health`, `POST /analyze` (auth, ownership, 401/404/503) | Done |
 | `apps/api/app/ml/` | Personal baseline, features, pooled Isolation Forest, explanations (`MODEL_VERSION`); pure functions, no I/O | Done (`baseline-iforest-0.1.0`) |
 | `apps/api/app/repository.py` | `AnalysisRepository` protocol + `SupabaseRepository` (secret key, server only): check-ins, `anomaly_results` | Done |
