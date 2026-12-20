@@ -7,7 +7,7 @@ Living handoff doc for people and agents. Rules (also in [AGENTS.md](../AGENTS.m
 - If you get stuck, move it to **Blocked** and say what you need.
 - Keep entries to one or two lines. Link files instead of describing them.
 
-**Snapshot**: Supabase project live with all four migrations applied and synthetic data loaded. The web app has sign-in, Daily Check-in, Mission Overview, Health trends with Flag Details, and a separate Mission context panel (M5), backed by `POST /analyze` and read-only trends and mission-context endpoints. No NASA integrations or deployment yet.
+**Snapshot**: Supabase project live with all five migrations applied and synthetic data loaded. The web app has sign-in, Daily Check-in, Mission Overview, Health trends with Flag Details, and a separate Mission context panel (M5), backed by `POST /analyze` (called automatically after each check-in save) and read-only trends and mission-context endpoints. No NASA integrations or deployment yet.
 **Demo deadline**: _set this_
 
 ## Milestones
@@ -45,6 +45,7 @@ Ordered. Milestone in brackets. Take from the top unless you are told otherwise.
 
 ## Done
 
+- [Web/API/DB] `POST /analyze` runs automatically after each check-in save, verified live against Supabase: the review shows above the form; a failed call never blocks or rolls back the save. Recent check-ins has a Review column read from `anomaly_results`, so "Review pending" + Retry survives reloads ([data/reviews.ts](../apps/web/src/data/reviews.ts), [checkin/useCheckinReviews.ts](../apps/web/src/checkin/useCheckinReviews.ts)). Retry is double-tap safe: one request per check-in in flight, and the API upserts on the new unique index `(checkin_id, model_version)` from migration 5 ([20261220000000_one_review_per_checkin.sql](../supabase/migrations/20261220000000_one_review_per_checkin.sql)), **applied to Supabase and verified** (no duplicate rows after repeated retries). 72 pytest checks. Branch `web/analyze-trigger`.
 - [M5] Core screens verified live against Supabase: Mission Overview (UTC clock, mission day, today's check-in, latest values with provenance, latest review, environment summary), Health trends with "your usual" band, gaps for missing days and Flag Details, separate Mission context panel (4 aligned charts, NASA-STD-3001 / NOAA reference lines and labels, events, freshness). Read-only `GET /profiles/{id}/trends` and `GET /mission-context` in [app/trends.py](../apps/api/app/trends.py) and [app/context.py](../apps/api/app/context.py); 66 pytest checks. Branch `ui/m5-core-screens`.
 - [UI] Pulsar design system applied to the M3 screens: tokens, base styles and `:focus-visible` ring in [apps/web/src/index.css](../apps/web/src/index.css), 15 primitives in [apps/web/src/ui/](../apps/web/src/ui/) (inline SVG icons, no CDN), sign-in / check-in / history restyled with behaviour and copy unchanged. Spec: [design-system.md](design-system.md). `npm run build:web` passes; checked at 1280 / 375 / 320px and keyboard focus; verified live against Supabase (sign-in, check-in save, one-per-day cap). Branch `ui/design-system-implementation`.
 - [M4] Personal baselines + `POST /analyze` (`baseline-iforest-0.1.0`) in [apps/api/app/ml/](../apps/api/app/ml/): last-14 median, MAD spread, trend, pooled Isolation Forest, plain-language explanation, `insufficient_data` path, results saved one row per check-in to `anomaly_results`. 56 pytest checks incl. scenario acceptance; verified live against Supabase with a demo account's token (401 without a token, 404 for another profile, latest check-in scored and saved). Branch `ml/analyze-baseline`.
@@ -66,7 +67,7 @@ Ordered. Milestone in brackets. Take from the top unless you are told otherwise.
 | Official limits | Decided | Only environment limits are used: ppCO2 1-hour ≤ 3 mmHg (V2 6004), 7-day < 2.5 mmHg (TB-004 guidance), NOAA S-scale. Radiation PELs (600 mSv career, 250 mSv SPE) need personal effective dose, so they are not compared to module readings; V1 4033 (1.3 mSv/day) is a generator guardrail only. Crew health flags stay personal-baseline. |
 | Bone density | Decided | Not modeled: no in-flight measurement exists; limits are pre/post-mission DXA. |
 | Brief numbering | Note | NASA's TB-030 bone file now reads OCHMO-MTB-013 Rev D (Feb 2026); TB-020 is "Design for Ionizing Radiation Protection", Rev G. Recheck revisions before citing in the pitch. |
-| `/analyze` trigger | Decision | Called by the web after each check-in, or batch over all profiles? |
+| `/analyze` trigger | Decided | The web calls it for each check-in right after the save succeeds; no batch job. A failed call never blocks or rolls back the save. "Review pending" + Retry is read from `anomaly_results`, so it survives reloads; the API upserts one row per (check-in, model version), so retries and double taps update that row. See `api-contract.md`. |
 | Supabase client crashes without env | Fixed | `supabase` is `null` when env is missing; the app shows a configuration message. |
 | Check-ins per day | Decided | One per crew profile per UTC day. Enforced by the database (migration 4: unique index, server-side time) and the app (form disabled, error 23505 handled). |
 | Profile picker | Dropped | Demo uses sign-in, so the profile comes from `crew_profiles.user_id`; no picker. |
@@ -78,6 +79,7 @@ Ordered. Milestone in brackets. Take from the top unless you are told otherwise.
 
 Newest first. Format: `YYYY-MM-DD: what changed (area)`.
 
+- 2026-12-20: `/analyze` trigger decided and done after live test: web calls it after each check-in save; DB-backed "Review pending" + Retry; migration 5 (one review per check-in) applied, API upserts results (web, api, db, docs).
 - 2026-12-02: M5 done after live test: Overview, Health trends + Flag Details, Mission context; read-only `/profiles/{id}/trends` and `/mission-context` endpoints; environment labels computed by the API (web, api, docs).
 - 2026-12-02: Design system: consolidated spec in `docs/design-system.md`; tokens, focus ring and `ui/` primitives added; M3 screens restyled black-and-white with no behaviour change (web, docs).
 - 2026-11-24: M4 done after live test of `POST /analyze` against Supabase (ml, api).

@@ -94,9 +94,9 @@ Every result is saved, including `insufficient_data`. Columns:
   - `flag_path`: `combination`, `single_indicator`, or null
   - `not_validated`
 
-**Re-analysis:**
-- Analysing the same check-in again with the same `model_version` **replaces** the earlier row, so the latest analysis wins. It is a delete followed by an insert, so it is not atomic.
-- For a profile with no check-ins, the row with `checkin_id` null is replaced the same way.
+**Re-analysis (idempotent):**
+- One row per `(checkin_id, model_version)`, enforced by the unique index `anomaly_results_checkin_model_uidx` (migration `20261220000000_one_review_per_checkin.sql`). The API **upserts** on that key, so analysing the same check-in again (a retry, or two overlapping requests from a double tap) updates the existing row in place: same `id`, latest analysis wins, `created_at` becomes the time of that analysis. No duplicate rows and no conflict error.
+- For a profile with no check-ins (`checkin_id` null, which a unique index cannot match) the row is replaced by a delete followed by an insert, which is not atomic.
 - A new `model_version` keeps the old rows alongside the new ones.
 
 ### Behaviour on the synthetic scenarios (seed 2026, `apps/api/tests/test_scenarios.py`)
@@ -108,6 +108,14 @@ Every result is saved, including `insufficient_data`. Columns:
 | CREW-D `S3_new_profile` | `insufficient_data` | All 5 check-ins `insufficient_data` |
 
 Sensitivity varies with the random seed. With seed 7, CREW-B is flagged only on day 55 and CREW-C only on day 48. Treat these results as one illustration, not a validation.
+
+### Trigger (decided)
+- The web app calls `POST /analyze` with `{profile_id, checkin_id}` (the id of the row just saved, not "latest") **right after** a check-in save succeeds (`apps/web/src/pages/CheckinPage.tsx` → `api/analyze.ts`). There is no batch job over all profiles.
+- The API answers 200 only after the result row is written to `anomaly_results`; if the write fails it answers 503.
+- The save and the review are separate steps. If the API is unreachable or returns an error, the check-in stays saved, nothing is rolled back, and the page shows "Review pending" with a Retry link. The one-per-UTC-day cap, validation and the duplicate-save path (23505) are unchanged; a rejected duplicate does not trigger a review.
+- **Pending survives a reload.** The Recent check-ins table reads the signed-in user's own `anomaly_results` rows for the listed check-ins (`apps/web/src/data/reviews.ts`, existing owner-read RLS). A **self-reported** check-in with no stored row shows "Review pending" + Retry; a stored row shows its label. Synthetic check-ins are not reviewed through this trigger, so a synthetic row with no stored result links to Health trends instead (which recomputes every check-in on read). If the read fails, no row offers a retry.
+- **Double taps.** The web sends at most one request per check-in at a time (Retry is disabled and reads "Reviewing…" while it runs); the API upsert makes any overlap that still happens harmless.
+- The API must be running (`VITE_API_BASE_URL`) at check-in time for the result to be stored right away; otherwise Retry stores it later.
 
 ## GET /profiles/{profile_id}/trends
 

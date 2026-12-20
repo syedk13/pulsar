@@ -1,14 +1,14 @@
 """POST /analyze with a fake repository and fake auth (no network)."""
 
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.errors import ServiceUnavailable
-from app.main import app, get_auth_verifier, get_repository
+from app.main import app, get_auth_verifier, get_repository, settings
 from app.ml import MODEL_VERSION, AnalysisResult, Checkin
 from app.repository import result_row
 from app.schemas import AnalyzeResponse
@@ -55,14 +55,15 @@ class FakeRepository:
         return rows[-limit:]
 
     def save_result(self, profile_id: str, result: AnalysisResult) -> None:
-        # Same replace-semantics as SupabaseRepository: one row per (profile, check-in, model).
-        self.results = [
-            r
-            for r in self.results
-            if (r["profile_id"], r["checkin_id"], r["model_version"])
-            != (profile_id, result.checkin_id, result.model_version)
-        ]
-        self.results.append(result_row(profile_id, result))
+        # Same semantics as SupabaseRepository: one row per (check-in, model version), or per
+        # (profile, model version) without a check-in. Saving again updates the row in place.
+        row = result_row(profile_id, result)
+        key = (profile_id, result.checkin_id, result.model_version)
+        for existing in self.results:
+            if (existing["profile_id"], existing["checkin_id"], existing["model_version"]) == key:
+                existing.update(row)
+                return
+        self.results.append({"id": str(uuid4()), **row})
 
 
 @pytest.fixture
@@ -183,3 +184,70 @@ def test_supabase_unavailable_is_503(client, repo):
     r = post(client, {"profile_id": PROFILE_A})
     assert r.status_code == 503
     assert r.json() == {"detail": "Database request failed."}
+
+
+# --- Web trigger: the browser calls POST /analyze right after saving a check-in ---
+
+
+def test_browser_preflight_allows_post_with_token_and_json(client):
+    origin = settings.cors_origins[0]
+    r = client.options(
+        "/analyze",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == origin
+    assert "POST" in r.headers["access-control-allow-methods"]
+
+
+def test_just_saved_checkin_is_analysed_and_stored(client, repo):
+    """A form check-in saved a day after the history: analysed by id, stored before the 200."""
+    last = repo.checkins[PROFILE_A][-1]
+    saved = Checkin(str(uuid4()), last.recorded_at + timedelta(days=1), 3.0, 78.0, None)
+    repo.checkins[PROFILE_A].append(saved)
+
+    r = post(client, {"profile_id": PROFILE_A, "checkin_id": saved.id})
+    assert r.status_code == 200
+    body = AnalyzeResponse.model_validate(r.json())
+    assert str(body.checkin_id) == saved.id
+    assert body.label == "worth_reviewing"
+    changed = {c.feature for c in body.contributing_changes}
+    assert changed == {"sleep_duration_hours", "resting_heart_rate"}
+    assert "Mood was not recorded" in body.explanation  # missing field is said, not zero-filled
+
+    [row] = [r for r in repo.results if r["checkin_id"] == saved.id]
+    assert row["profile_id"] == PROFILE_A
+    assert row["review_label"] == body.label
+    assert row["score"] == body.score
+    assert row["explanation"]["text"] == body.explanation
+
+
+def test_failed_save_is_503_and_the_checkin_is_untouched(client, repo):
+    """No stored result, no 200: the web then shows 'review pending' and keeps the check-in."""
+    target = repo.checkins[PROFILE_A][-1]
+    before = list(repo.checkins[PROFILE_A])
+
+    def boom(*_args):
+        raise ServiceUnavailable("Database request failed.")
+
+    repo.save_result = boom
+    r = post(client, {"profile_id": PROFILE_A, "checkin_id": target.id})
+    assert r.status_code == 503
+    assert repo.checkins[PROFILE_A] == before
+    assert repo.results == []
+
+
+def test_retry_and_double_tap_update_the_same_row(client, repo):
+    """Retrying an analysed check-in (or tapping twice) updates its row: no duplicate, no error."""
+    target = repo.checkins[PROFILE_A][-1]
+    first = post(client, {"profile_id": PROFILE_A, "checkin_id": target.id})
+    [row] = repo.results
+    row_id = row["id"]
+    again = [post(client, {"profile_id": PROFILE_A, "checkin_id": target.id}) for _ in range(2)]
+    assert [r.status_code for r in again] == [200, 200]
+    assert all(r.json() == first.json() for r in again)
+    assert len(repo.results) == 1 and repo.results[0]["id"] == row_id
