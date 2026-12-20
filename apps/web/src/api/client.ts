@@ -14,15 +14,38 @@ export class ApiError extends Error {
 }
 
 /** GET a FastAPI endpoint as the signed-in user (Supabase access token as Bearer). */
-export async function apiGet<T>(client: SupabaseClient, path: string, signal?: AbortSignal): Promise<T> {
+export function apiGet<T>(client: SupabaseClient, path: string, signal?: AbortSignal): Promise<T> {
+  return apiRequest<T>(client, 'GET', path, undefined, signal)
+}
+
+/** POST JSON to a FastAPI endpoint as the signed-in user. */
+export function apiPost<T>(client: SupabaseClient, path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  return apiRequest<T>(client, 'POST', path, body, signal)
+}
+
+async function apiRequest<T>(
+  client: SupabaseClient,
+  method: 'GET' | 'POST',
+  path: string,
+  body: unknown,
+  signal: AbortSignal | undefined,
+): Promise<T> {
   if (!BASE_URL) throw new ApiError('VITE_API_BASE_URL must be set in the repo-root .env.', undefined)
   const { data } = await client.auth.getSession()
   const token = data.session?.access_token
   if (!token) throw new ApiError('Your session has expired. Sign in again.', 401)
 
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+
   let response: Response
   try {
-    response = await fetch(`${BASE_URL}${path}`, { headers: { Authorization: `Bearer ${token}` }, signal })
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
     throw new ApiError('Could not reach the Pulsar API. Check that it is running and try again.', undefined)

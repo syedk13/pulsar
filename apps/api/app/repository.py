@@ -5,7 +5,7 @@ explicitly. Tests swap in a fake via FastAPI dependency overrides and never touc
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import cached_property
 from typing import Any, Protocol
 
@@ -31,8 +31,8 @@ class AnalysisRepository(Protocol):
         ...
 
     def save_result(self, profile_id: str, result: AnalysisResult) -> None:
-        """Store the result, replacing any earlier row for the same profile, check-in
-        (or no check-in) and model version."""
+        """Store the result. Idempotent: one row per (check-in, model version), or per
+        (profile, model version) when there is no check-in; saving again updates it."""
         ...
 
 
@@ -68,6 +68,9 @@ def checkin_from_row(row: dict[str, Any]) -> Checkin:
         resting_heart_rate=_num(row["resting_heart_rate"]),
         mood_rating=_num(row["mood_rating"]),
     )
+
+
+RESULT_CONFLICT_KEY = "checkin_id,model_version"
 
 
 def result_row(profile_id: str, result: AnalysisResult) -> dict[str, Any]:
@@ -145,19 +148,24 @@ class SupabaseRepository:
         return [checkin_from_row(r) for r in reversed(rows)]
 
     def save_result(self, profile_id: str, result: AnalysisResult) -> None:
-        delete = (
+        row = result_row(profile_id, result)
+        if result.checkin_id:
+            # One row per (check-in, model version), enforced by a unique index (migration 5).
+            # A retry or a double tap updates that row; created_at becomes this analysis' time.
+            row["created_at"] = datetime.now(UTC).isoformat()
+            self._run(
+                self._client.table("anomaly_results").upsert(row, on_conflict=RESULT_CONFLICT_KEY)
+            )
+            return
+        # No check-ins yet: checkin_id is null, which a unique index cannot match.
+        self._run(
             self._client.table("anomaly_results")
             .delete()
             .eq("profile_id", profile_id)
             .eq("model_version", result.model_version)
+            .is_("checkin_id", "null")
         )
-        delete = (
-            delete.eq("checkin_id", result.checkin_id)
-            if result.checkin_id
-            else delete.is_("checkin_id", "null")
-        )
-        self._run(delete)
-        self._run(self._client.table("anomaly_results").insert(result_row(profile_id, result)))
+        self._run(self._client.table("anomaly_results").insert(row))
 
     # --- trends (M5) ---
 

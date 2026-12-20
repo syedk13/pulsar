@@ -284,6 +284,7 @@
     font: inherit;
     letter-spacing: inherit;
   }
+  button.p-link:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; text-decoration: none; }
 
   /* Field stack (TextInput) */
   .p-field { display: flex; flex-direction: column; gap: var(--space-stack); }
@@ -434,6 +435,8 @@
     border-bottom: 1px solid var(--border-default);
   }
   .p-table td.p-table__time { white-space: nowrap; }
+  .p-table td.p-table__review { white-space: nowrap; }
+  .p-table__review .p-badge + .p-link { margin-left: var(--space-sm); }
   /* Just-saved row: soft fill + 2px left border on the first cell. No box-shadow. */
   .p-table tr.p-table__row--highlight { background: var(--surface-band); }
   .p-table tr.p-table__row--highlight td:first-child {

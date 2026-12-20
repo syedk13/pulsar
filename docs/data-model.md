@@ -71,7 +71,7 @@ Space weather (DONKI, NOAA S-scale) and environment excursions. Context only, ne
 Index: `(start_time desc)`.
 
 ## anomaly_results
-Written by `POST /analyze` with the server key, one row per (profile, check-in, `model_version`): re-analysing replaces the row. `explanation` holds `text`, `contributing_changes`, `window`, per-indicator `indicators`, `label_rule`, `flag_path`, `not_validated` (see `api-contract.md`). `score` is null for `insufficient_data`; `checkin_id` is null when the profile had no check-ins.
+Written by `POST /analyze` with the server key, one row per (check-in, `model_version`), enforced by a unique index (migration 5): re-analysing upserts, updating the row in place. `explanation` holds `text`, `contributing_changes`, `window`, per-indicator `indicators`, `label_rule`, `flag_path`, `not_validated` (see `api-contract.md`). `score` is null for `insufficient_data`; `checkin_id` is null when the profile had no check-ins.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -82,7 +82,9 @@ Written by `POST /analyze` with the server key, one row per (profile, check-in, 
 | review_label | text | `within_baseline` \| `worth_reviewing` \| `insufficient_data` |
 | explanation | jsonb | Plain-language text + contributing features |
 | model_version | text | |
-| created_at | timestamptz | |
+| created_at | timestamptz | Time of the latest analysis of this check-in |
+
+Indexes: `(profile_id, created_at desc)`; unique `(checkin_id, model_version)` (`anomaly_results_checkin_model_uidx`, the upsert target; rows with a null `checkin_id` are not constrained).
 
 ## Access (RLS)
 | Table | Browser (`authenticated`) | Server (secret key) |

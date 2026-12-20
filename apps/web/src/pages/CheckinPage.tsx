@@ -3,6 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { CheckinForm } from '../components/CheckinForm'
 import { CheckinHistory } from '../components/CheckinHistory'
+import { CheckinReview } from '../components/CheckinReview'
+import { HistoryReview } from '../components/HistoryReview'
+import { useCheckinReviews } from '../checkin/useCheckinReviews'
 import { MOOD_LABELS } from '../checkin/validation'
 import { listCheckins } from '../data/checkins'
 import { ALREADY_CHECKED_IN_TODAY } from '../data/errors'
@@ -26,19 +29,24 @@ function LinkedCheckin({ client, profile }: { client: SupabaseClient; profile: C
   // UTC date on which the database answered 23505. Keeps the form locked even if the
   // device clock disagrees with the server about which day it is.
   const [duplicateDay, setDuplicateDay] = useState<string | null>(null)
+  // Reviews (POST /analyze). Separate from the save: the check-in stays saved whatever happens there.
+  const reviews = useCheckinReviews(client, profile.id)
+  const { loadStored, reviewSaved } = reviews
 
   const reload = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      setRows(await listCheckins(client, profile.id, HISTORY_LIMIT))
+      const list = await listCheckins(client, profile.id, HISTORY_LIMIT)
+      await loadStored(list.map((r) => r.id)) // never throws
+      setRows(list)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load check-ins.')
     } finally {
       setLoading(false)
       setLoadedOnce(true)
     }
-  }, [client, profile.id])
+  }, [client, profile.id, loadStored])
 
   useEffect(() => {
     void reload()
@@ -49,6 +57,8 @@ function LinkedCheckin({ client, profile }: { client: SupabaseClient; profile: C
     // Show the saved row immediately, then re-read so the list matches the database.
     setRows((prev) => [row, ...prev.filter((r) => r.id !== row.id)].slice(0, HISTORY_LIMIT))
     void reload()
+    // The save is already done; the review runs after it and cannot undo or block it.
+    reviewSaved(row.id)
   }
 
   function onAlreadyCheckedIn() {
@@ -72,6 +82,13 @@ function LinkedCheckin({ client, profile }: { client: SupabaseClient; profile: C
             Check-in saved at <span className="p-num">{formatUtc(lastSaved.recorded_at)}</span> as self-reported.
           </Notice>
         )}
+        {reviews.notice && (
+          <CheckinReview
+            state={reviews.notice.state}
+            checkinId={reviews.notice.checkinId}
+            onRetry={() => void reviews.review(reviews.notice!.checkinId)}
+          />
+        )}
         {alreadyToday && (
           <Notice>
             <p className="p-text p-strong">{ALREADY_CHECKED_IN_TODAY}</p>
@@ -92,12 +109,25 @@ function LinkedCheckin({ client, profile }: { client: SupabaseClient; profile: C
       </Band>
 
       <Band title="Recent check-ins" size="md" tone="soft">
+        {reviews.retryError && (
+          <Notice title="Review pending">
+            The check-in is still saved. The review has not run yet: {reviews.retryError}
+          </Notice>
+        )}
         <CheckinHistory
           rows={rows}
           loading={loading}
           error={error}
           highlightId={lastSaved?.id ?? null}
           onRetry={() => void reload()}
+          review={(row) => (
+            <HistoryReview
+              row={row}
+              stored={reviews.stored}
+              busy={reviews.busy.has(row.id)}
+              onRetry={(id) => void reviews.review(id)}
+            />
+          )}
         />
       </Band>
     </>

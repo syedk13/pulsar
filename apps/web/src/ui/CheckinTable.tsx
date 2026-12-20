@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { MOOD_LABELS } from '../checkin/validation'
 import { formatUtc } from '../lib/format'
 import type { HealthCheckin } from '../lib/types'
@@ -9,17 +11,22 @@ export type CheckinRow = Pick<
   'id' | 'recorded_at' | 'sleep_duration_hours' | 'resting_heart_rate' | 'mood_rating' | 'source' | 'is_simulated'
 >
 
-/** Recent check-ins. The just-saved row gets a soft fill and a 2px left border (no shadow). */
+/**
+ * Recent check-ins. The just-saved row gets a soft fill and a 2px left border (no shadow).
+ * Pass `review` to add a Review column (stored review label, or "Review pending" + Retry).
+ */
 export function CheckinTable({
   rows,
   highlightId = null,
   loading = false,
   emptyText = 'No check-ins yet.',
+  review,
 }: {
   rows: CheckinRow[]
   highlightId?: string | null
   loading?: boolean
   emptyText?: string
+  review?: (row: CheckinRow) => ReactNode
 }) {
   if (!loading && rows.length === 0) {
     return <p className="p-table__empty p-body-sm">{emptyText}</p>
@@ -34,6 +41,7 @@ export function CheckinTable({
             <th scope="col">Resting HR</th>
             <th scope="col">Mood</th>
             <th scope="col">Source</th>
+            {review && <th scope="col">Review</th>}
           </tr>
         </thead>
         <tbody>
@@ -58,6 +66,7 @@ export function CheckinTable({
               <td>
                 <ProvenanceBadge source={row.source} isSimulated={row.is_simulated} />
               </td>
+              {review && <td className="p-table__review">{review(row)}</td>}
             </tr>
           ))}
         </tbody>

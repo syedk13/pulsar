@@ -213,7 +213,7 @@ General rules for every component:
 - **Focus (repo):** focus ring on `:focus-visible`; ring colour is ink for `ghost-light` and `filled-cool`.
 - One primary CTA per band; never two CTAs side by side on a band.
 
-**TextLink**: underlined inline link, `text-underline-offset: 3px`, 1px thickness. `--link-on-dark` on dark; `onLight` switches to ink. Hover on dark goes to `on-primary-mute`. Props: `href`, `onLight`, `onClick`, `children`. Focus ring on `:focus-visible`.
+**TextLink**: underlined inline link, `text-underline-offset: 3px`, 1px thickness. `--link-on-dark` on dark; `onLight` switches to ink. Hover on dark goes to `on-primary-mute`. Props: `href`, `onLight`, `onClick`, `children`. Focus ring on `:focus-visible`. **LinkButton** is the same look on a real `<button>` for actions that do not navigate (Retry, Sign out); `disabled` (repo) keeps it in place for an in-flight action at `--opacity-disabled`, no underline.
 
 **Icon** (**decided: inline SVG, no CDN**): restricted to **`arrow-right`, `chevron-right`, `menu`, `x`** (CTA arrow, nav chevron, menu / close).
 - Props: `name: 'arrow-right' | 'chevron-right' | 'menu' | 'x'` **(repo: narrowed from `string`)**, `size` (default 16), `label` (omit for decorative → `aria-hidden="true"`; with a label → `role="img"` and `aria-label`).
@@ -277,7 +277,7 @@ Micro-cap, `radius-xs`, `--pad-badge`, `inline-flex`, `white-space: nowrap`. Out
 
 **CheckinTable**: recent check-ins history.
 - Props: `rows: CheckinRow[]` (`id, recorded_at, sleep_duration_hours, resting_heart_rate, mood_rating, source, is_simulated`; numbers nullable), `highlightId` (just-saved row), `loading` (`aria-busy` + "Refreshing…" caption in `text-tertiary`, 8px above), `emptyText` (default `No check-ins yet.`, `body-sm` `text-secondary`, shown only when not loading and there are no rows).
-- Columns: Recorded · Sleep · Resting HR · Mood · Source. Recorded uses `formatUtc` from `lib/format.ts` (the archive re-implements it inside the table; do not copy that) and does not wrap.
+- Columns: Recorded · Sleep · Resting HR · Mood · Source, plus an optional **Review** column (repo) when a `review(row)` render prop is passed: the stored `ReviewLabel`, or a pending badge (`Review pending`) followed by a Retry `LinkButton`, or a "View in trends" `TextLink`. The cell does not wrap. Recorded uses `formatUtc` from `lib/format.ts` (the archive re-implements it inside the table; do not copy that) and does not wrap.
 - Headers: micro-cap `text-secondary`, weight 400, left-aligned, padding 10px 12px 10px 0, 1px hairline bottom.
 - Cells: `body-sm`, padding 12px 12px 12px 0, vertically centred, 1px hairline bottom. Whole table tabular nums, `border-collapse: collapse`, min-width 576px inside a horizontal scroller (`overflow-x: auto`).
 - Mood shows the number plus its label in `text-tertiary`; null mood → `Value` missing.

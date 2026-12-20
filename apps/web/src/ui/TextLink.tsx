@@ -23,17 +23,20 @@ export function TextLink({
 export function LinkButton({
   onClick,
   onLight = false,
+  disabled = false,
   className,
   children,
 }: {
   onClick: () => void
   onLight?: boolean
+  /** In-flight actions: the button stays in place (focus is kept) but cannot fire again. */
+  disabled?: boolean
   className?: string
   children: ReactNode
 }) {
   const cls = ['p-link', onLight && 'p-link--on-light', className].filter(Boolean).join(' ')
   return (
-    <button type="button" className={cls} onClick={onClick}>
+    <button type="button" className={cls} onClick={onClick} disabled={disabled}>
       {children}
     </button>
   )

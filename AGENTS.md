@@ -28,12 +28,12 @@ These apply to every change: code, copy, docs, demo script.
 |---|---|---|
 | `apps/web/` | React 19 + TypeScript + Vite 8, Tailwind 4, Recharts | Sign-in, Overview, Check-in, Health trends + Flag Details, Mission context (M5); hash tabs in `lib/route.ts` |
 | `apps/web/src/lib/supabase.ts` | Browser Supabase client (publishable key); `null` + `supabaseConfigError` when env is missing | Done |
-| `apps/web/src/data/` | Supabase reads/writes (`getOwnProfile`, `listCheckins`, `createCheckin`); components never query Supabase directly | Done |
+| `apps/web/src/data/` | Supabase reads/writes (`getOwnProfile`, `listCheckins`, `createCheckin`, `listStoredReviews`); components never query Supabase directly | Done |
 | `apps/web/src/checkin/validation.ts` | Form validation + `buildFormCheckin` (always `source: 'self_report'`, `is_simulated: false`) | Done |
 | `apps/web/src/pages/` | `OverviewPage`, `CheckinPage`, `TrendsPage` (charts + Flag Details in `components/trends/`), `MissionContextPage` (`components/context/`) | M5 |
-| `apps/web/src/api/` | One function per FastAPI endpoint (`getTrends`, `getMissionContext`); Supabase token as Bearer | M5 |
+| `apps/web/src/api/` | One function per FastAPI endpoint (`analyzeCheckin`, `getTrends`, `getMissionContext`); Supabase token as Bearer | M5 |
 | `apps/api/app/trends.py`, `app/context.py` | Read-only M5 assembly: whole-history review (same model as `/analyze`), hourly environment series + official-limit labels | M5 |
-| `apps/web/src/pages/CheckinPage.tsx` | Resolves the signed-in user's crew profile (loading / unlinked / error states), form + recent history | Done |
+| `apps/web/src/pages/CheckinPage.tsx` | Form + recent history; after a save calls `POST /analyze` for that check-in and shows the review (`components/CheckinReview.tsx`). Recent check-ins has a Review column read from `anomaly_results`, so "Review pending" + Retry survives reloads (`checkin/useCheckinReviews.ts`, `components/HistoryReview.tsx`); the save always stands | Done |
 | `apps/web/src/ui/` + `index.css` | Pulsar design-system primitives (Band, Button, TextInput, MoodSelect, CheckinTable, Notice, NavBar, Footer, …) and tokens; spec in [docs/design-system.md](docs/design-system.md) | Done (M3 screens restyled) |
 | `apps/api/app/main.py` | FastAPI app: `GET /health`, `POST /analyze` (auth, ownership, 401/404/503) | Done |
 | `apps/api/app/ml/` | Personal baseline, features, pooled Isolation Forest, explanations (`MODEL_VERSION`); pure functions, no I/O | Done (`baseline-iforest-0.1.0`) |
@@ -43,8 +43,8 @@ These apply to every change: code, copy, docs, demo script.
 | `apps/api/app/schemas.py` | Request/response models for the API contract | Done |
 | `apps/api/app/limits.py` | Official environment reference values + `s_scale_level()` (shared by generator and future providers) | Done |
 | `apps/api/app/synthetic/` | Deterministic generator (`synth-0.2.0`): `npm run synth` → CSVs + manifest in `app/synthetic/out/` (git-ignored) | Done, loaded with `supabase/load_synthetic.psql` |
-| `apps/api/tests/` | pytest (`npm run test:api`): generator, health, ml units, scenario acceptance, `/analyze` with fake repo/auth | 56 tests, no network |
-| `supabase/migrations/` | Schema + RLS (5 tables), measurement types, form check-in protection | Applied to the Supabase project (migration 3: confirm) |
+| `apps/api/tests/` | pytest (`npm run test:api`): generator, health, ml units, scenario acceptance, `/analyze` with fake repo/auth | 72 tests, no network |
+| `supabase/migrations/` | Schema + RLS (5 tables), measurement types, form check-in protection, one check-in per day, one review per check-in (migration 5, `20261220000000`) | All 5 applied to the Supabase project |
 | `docs/` | Architecture, data model, API contract, data sources, STATUS | Current |
 
 Proposed homes for new code (create when the task starts, then update this table):
@@ -78,7 +78,7 @@ React/Vite  --publishable key + user JWT (RLS)-->  Supabase (Postgres, Auth, RLS
                                        +--> providers/ (future NASA adapters)
 ```
 
-Planned analysis flow: web saves a check-in to Supabase, calls `POST /analyze`, FastAPI loads recent history, scores it, writes a row to `anomaly_results`, returns the result, web shows it.
+Analysis flow: web saves a check-in to Supabase, then calls `POST /analyze` with that check-in's id; FastAPI loads recent history, scores it, writes a row to `anomaly_results`, returns the result, web shows it. If the call fails the check-in stays saved and the page offers a retry.
 
 - Supabase is the only database. Do not add another DB server.
 - The ML model runs in the Python API, never in a Supabase Edge Function.
